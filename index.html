@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f1412">
+<title>手機感測儀表</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 精準、安靜的量測儀器
+   IDEA: 一台黑色機身的工程用數位水平儀/儀表
+   PICTURE: 大型圓形氣泡水平儀，佔首屏
+   COLOUR: 深綠黑機身、螢光綠讀數、警示黃單一重點
+   TYPE: Schibsted Grotesk 數字，tabular-nums
+   LAYOUT: 標題 → 水平儀 → 數據卡片網格 */
+:root{color-scheme:dark;--bg:#0f1412;--panel:#17201c;--line:#26332d;--ink:#e8efe9;--dim:#8a9a91;--ok:#3ddc84;--warn:#ffe600;--bad:#ff6b5a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px max(4vw,16px) 4px}
+h1{font-size:22px;margin:0;font-weight:800}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+button:focus-visible{outline:2px solid var(--warn);outline-offset:2px}
+button.on{background:var(--ok);color:#06140c;border-color:var(--ok);font-weight:800}
+main{padding:8px max(4vw,16px) 40px;max-width:900px;margin:auto}
+.levelWrap{display:grid;place-items:center;padding:8px 0 4px}
+.level{position:relative;width:min(86vw,380px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 50% 45%,#1d2a24,#0b100e 70%);border:2px solid var(--line);box-shadow:inset 0 0 40px #000a}
+.level svg{position:absolute;inset:0;width:100%;height:100%}
+.bubble{position:absolute;left:50%;top:50%;width:18%;aspect-ratio:1;margin:-9% 0 0 -9%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff9,var(--warn) 45%,#b9a600);box-shadow:0 0 18px #ffe60066;transition:background .2s}
+.bubble.lvl{background:radial-gradient(circle at 35% 30%,#fffa,var(--ok) 45%,#1a8a4e);box-shadow:0 0 24px #3ddc8499}
+.readout{display:flex;gap:22px;justify-content:center;margin:12px 0 4px;flex-wrap:wrap}
+.readout div{text-align:center}
+.readout b{display:block;font-size:clamp(28px,8vw,40px);line-height:1.05;font-weight:800}
+.readout span{color:var(--dim);font-size:13px}
+.ctrls{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0 18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.card h2{font-size:15px;margin:0 0 8px;color:var(--dim);font-weight:500;display:flex;justify-content:space-between}
+.big{font-size:34px;font-weight:800;line-height:1.1}
+.rows{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center;font-size:15px}
+.bar{height:6px;background:#0b100e;border-radius:3px;position:relative;overflow:hidden}
+.bar i{position:absolute;top:0;bottom:0;left:50%;background:var(--ok)}
+.compass{width:120px;height:120px;float:right;margin-left:8px}
+.spark{width:100%;height:70px;display:block;margin-top:8px}
+.note{color:var(--dim);font-size:13px;margin-top:20px}
+#msg{background:#2a2410;border:1px solid #5c5320;color:#f3e9a0;border-radius:12px;padding:12px 14px;margin:0 0 14px;font-size:14px}
+#msg:empty{display:none}
+.start{display:grid;place-items:center;gap:12px;padding:30px 0}
+.start button{font-size:18px;padding:0 28px;min-height:56px;background:var(--ok);color:#06140c;font-weight:800;border:0}
+@media(prefers-reduced-motion:reduce){.bubble{transition:none}}
+</style>
+</head>
+<body>
+<header><h1>感測儀表</h1><span class="num" id="hz" style="color:var(--dim);font-size:13px">— Hz</span></header>
+<main>
+<div id="msg"></div>
+<div class="start" id="start"><button id="go">開始量測</button><span style="color:var(--dim);font-size:14px">需要授權動作感測器，並保持螢幕常亮</span></div>
+
+<section id="app" hidden>
+<div class="levelWrap"><div class="level" id="level">
+<svg viewBox="0 0 100 100" aria-hidden="true">
+<circle cx="50" cy="50" r="9.5" fill="none" stroke="#3ddc84" stroke-width=".6"/>
+<circle cx="50" cy="50" r="24" fill="none" stroke="#26332d" stroke-width=".5"/>
+<circle cx="50" cy="50" r="38" fill="none" stroke="#26332d" stroke-width=".5"/>
+<line x1="50" y1="2" x2="50" y2="98" stroke="#26332d" stroke-width=".4"/>
+<line x1="2" y1="50" x2="98" y2="50" stroke="#26332d" stroke-width=".4"/>
+<text x="51" y="27" fill="#5b6b62" font-size="3.4">5°</text><text x="51" y="13" fill="#5b6b62" font-size="3.4">10°</text>
+</svg>
+<div class="bubble" id="bubble"></div>
+</div></div>
+<div class="readout">
+<div><b class="num" id="pitch">0.0°</b><span>前後 (pitch)</span></div>
+<div><b class="num" id="roll">0.0°</b><span>左右 (roll)</span></div>
+<div><b class="num" id="tilt">0.0°</b><span>總傾角</span></div>
+</div>
+<div class="ctrls">
+<button id="zero">歸零校正</button><button id="reset">清除校正</button><button id="hold">鎖定讀數</button><button id="vib">水平震動</button>
+</div>
+
+<div class="grid">
+<div class="card"><h2>直立水平（手機側邊放）</h2>
+<div class="big num" id="edge">—</div>
+<div style="color:var(--dim);font-size:14px">手機側邊或底邊貼在物體上，顯示偏離水平/垂直的角度</div></div>
+
+<div class="card"><h2>指南針</h2>
+<svg class="compass" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="#0b100e" stroke="#26332d"/>
+<g id="rose"><text x="50" y="16" text-anchor="middle" fill="#ff6b5a" font-size="11" font-weight="800">N</text><text x="88" y="54" text-anchor="middle" fill="#8a9a91" font-size="9">E</text><text x="50" y="92" text-anchor="middle" fill="#8a9a91" font-size="9">S</text><text x="12" y="54" text-anchor="middle" fill="#8a9a91" font-size="9">W</text></g>
+<path d="M50 20 L55 50 L50 46 L45 50Z" fill="#ffe600"/></svg>
+<div class="big num" id="head">—</div><div id="dir" style="color:var(--dim)">等待磁力計…</div></div>
+
+<div class="card"><h2>加速度（含重力） <span class="num">m/s²</span></h2>
+<div class="rows num" id="acc"></div></div>
+
+<div class="card"><h2>線性加速度 / G 值 <span class="num" id="gmax">最大 —</span></h2>
+<div class="big num" id="g">— g</div>
+<canvas class="spark" id="spark"></canvas></div>
+
+<div class="card"><h2>陀螺儀 <span class="num">°/s</span></h2>
+<div class="rows num" id="gyro"></div></div>
+
+<div class="card"><h2>方位角 (deviceorientation)</h2>
+<div class="rows num" id="ori"></div></div>
+
+<div class="card"><h2>其他感測器</h2>
+<div class="rows" id="extra" style="grid-template-columns:auto 1fr"></div></div>
+</div>
+<p class="note">所有計算都在手機上完成，不會上傳任何資料。校正值存在這支手機的瀏覽器裡。</p>
+</section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const S={beta:0,gamma:0,alpha:null,ax:0,ay:0,az:0,lx:0,ly:0,lz:0,ra:0,rb:0,rg:0,head:null,gmax:0,hold:false,vib:false,cal:{b:0,g:0},n:0,t0:performance.now(),hist:[],wasLevel:false};
+try{const c=JSON.parse(localStorage.getItem('cal'));if(c)S.cal=c}catch(e){}
+const msg=t=>{$('msg').textContent=t};
+const f=(v,d=1)=>(v==null||isNaN(v))?'—':(Math.abs(v)<0.05&&d===1?0:v).toFixed(d);
+
+function rows(el,list){el.innerHTML=list.map(([k,v,max])=>{
+  const w=Math.min(50,Math.abs(v)/max*50);const left=v>=0?50:50-w;
+  return `<span>${k}</span><div class="bar"><i style="left:${left}%;width:${w}%"></i></div><span style="text-align:right">${f(v,2)}</span>`}).join('')}
+
+async function start(){
+  if(!window.isSecureContext){msg('這個頁面是用本機檔案（'+location.protocol+'）開啟的，Chrome 規定感測器只能在 HTTPS 網址使用，所以被擋下。請把檔案放到 https 網址後再開啟。');return}
+  try{
+    if(typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission){
+      const r=await DeviceMotionEvent.requestPermission();if(r!=='granted')msg('動作感測器權限被拒絕：請到瀏覽器的網站設定，允許「動作感應器」。');
+      await DeviceOrientationEvent.requestPermission?.();
+    }
+  }catch(e){}
+  try{if('wakeLock' in navigator){let wl=await navigator.wakeLock.request('screen');document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible')wl=await navigator.wakeLock.request('screen').catch(()=>null)})}}catch(e){}
+  addEventListener('devicemotion',onMotion);
+  addEventListener('deviceorientation',onOri);
+  if('ondeviceorientationabsolute' in window)addEventListener('deviceorientationabsolute',onAbs);
+  extras();
+  $('start').hidden=true;$('app').hidden=false;
+  setTimeout(()=>{if(S.n===0)msg('沒有收到動作感測器資料。可能原因：裝置沒有這些感測器、頁面不是 HTTPS，或在內嵌預覽視窗中被封鎖。請用 Chrome 直接開啟此頁。')},2500);
+  requestAnimationFrame(draw);
+}
+
+function onMotion(e){
+  S.n++;const a=e.accelerationIncludingGravity||{},l=e.acceleration||{},r=e.rotationRate||{};
+  S.ax=a.x||0;S.ay=a.y||0;S.az=a.z||0;
+  S.lx=l.x||0;S.ly=l.y||0;S.lz=l.z||0;
+  S.ra=r.alpha||0;S.rb=r.beta||0;S.rg=r.gamma||0;
+  const g=Math.hypot(S.lx,S.ly,S.lz)/9.80665;S.g=g;if(g>S.gmax)S.gmax=g;
+  S.hist.push(g);if(S.hist.length>200)S.hist.shift();
+}
+function onOri(e){S.beta=e.beta||0;S.gamma=e.gamma||0;S.alpha=e.alpha;if(e.absolute&&e.alpha!=null&&S.head==null)S.head=(360-e.alpha)%360}
+function onAbs(e){if(e.alpha!=null)S.head=(360-e.alpha)%360}
+
+async function extras(){
+  const out=[];const add=(k,v)=>out.push(`<span>${k}</span><span class="num" style="text-align:right" id="x_${k}">${v}</span>`);
+  const list=[['環境光','AmbientLightSensor',s=>f(s.illuminance,0)+' lux'],['磁力計','Magnetometer',s=>`${f(s.x,0)}, ${f(s.y,0)}, ${f(s.z,0)} µT`],['重力感測','GravitySensor',s=>`${f(s.x,2)}, ${f(s.y,2)}, ${f(s.z,2)}`]];
+  for(const[k,cls]of list)add(k,cls in window?'啟動中…':'瀏覽器不支援');
+  const bat=navigator.getBattery?await navigator.getBattery().catch(()=>null):null;
+  add('電池',bat?`${Math.round(bat.level*100)}%${bat.charging?' 充電中':''}`:'不支援');
+  add('螢幕方向',screen.orientation?.type||'—');
+  $('extra').innerHTML=out.join('');
+  for(const[k,cls,fmt]of list){if(!(cls in window))continue;
+    try{const s=new window[cls]({frequency:10});s.onreading=()=>{$('x_'+k).textContent=fmt(s)};s.onerror=e=>{$('x_'+k).textContent='無法使用 ('+e.error.name+')'};s.start()}catch(e){$('x_'+k).textContent='無法使用'}}
+  screen.orientation?.addEventListener('change',()=>{const el=$('x_螢幕方向');if(el)el.textContent=screen.orientation.type});
+}
+
+const dirs=['北','東北','東','東南','南','西南','西','西北'];
+let lastT=performance.now(),lastN=0;
+function draw(now){
+  requestAnimationFrame(draw);
+  if(now-lastT>1000){$('hz').textContent=Math.round((S.n-lastN)*1000/(now-lastT))+' Hz';lastT=now;lastN=S.n}
+  if(S.hold)return;
+  const p=S.beta-S.cal.b,r=S.gamma-S.cal.g;
+  const gm=Math.hypot(S.ax,S.ay,S.az)||1;
+  const tilt=Math.acos(Math.min(1,Math.abs(S.az)/gm))*180/Math.PI;
+  $('pitch').textContent=f(p)+'°';$('roll').textContent=f(r)+'°';$('tilt').textContent=f(Math.hypot(p,r)<tilt+3?Math.hypot(p,r):tilt)+'°';
+  const R=38/10;let bx=-r*R,by=-p*R;const d=Math.hypot(bx,by);if(d>40){bx*=40/d;by*=40/d}
+  const b=$('bubble');b.style.transform=`translate(${bx/100*$('level').clientWidth}px,${by/100*$('level').clientWidth}px)`;
+  const lvl=Math.abs(p)<0.5&&Math.abs(r)<0.5;b.classList.toggle('lvl',lvl);
+  if(lvl&&!S.wasLevel&&S.vib&&navigator.vibrate)navigator.vibrate(60);S.wasLevel=lvl;
+  // 直立模式：手機平面上的重力角
+  const inPlane=Math.hypot(S.ax,S.ay);
+  if(inPlane>gm*0.7){let ang=Math.atan2(S.ax,S.ay)*180/Math.PI;let dev=((ang%90)+90)%90;if(dev>45)dev-=90;
+    $('edge').textContent=f(dev)+'°';$('edge').style.color=Math.abs(dev)<0.5?'var(--ok)':'var(--ink)'}
+  else{$('edge').textContent='把手機立起來';$('edge').style.color='var(--dim)'}
+  if(S.head!=null){$('head').textContent=Math.round(S.head)+'°';$('dir').textContent=dirs[Math.round(S.head/45)%8]+'（需遠離金屬，畫 8 字可校正）';$('rose').setAttribute('transform',`rotate(${-S.head} 50 50)`)}
+  rows($('acc'),[['X',S.ax,20],['Y',S.ay,20],['Z',S.az,20],['|a|',gm,20]]);
+  rows($('gyro'),[['α (z)',S.ra,360],['β (x)',S.rb,360],['γ (y)',S.rg,360]]);
+  rows($('ori'),[['α',S.alpha??0,360],['β',S.beta,180],['γ',S.gamma,90]]);
+  $('g').textContent=f(S.g,2)+' g';$('gmax').textContent='最大 '+f(S.gmax,2)+' g';
+  spark();
+}
+function spark(){
+  const c=$('spark'),W=c.clientWidth,H=c.clientHeight,dpr=devicePixelRatio||1;
+  if(c.width!==W*dpr){c.width=W*dpr;c.height=H*dpr}
+  const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);
+  const m=Math.max(0.5,...S.hist);x.strokeStyle='#3ddc84';x.lineWidth=1.5;x.beginPath();
+  S.hist.forEach((v,i)=>{const px=i/199*W,py=H-2-v/m*(H-4);i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke();
+}
+
+$('go').onclick=start;
+$('zero').onclick=()=>{S.cal={b:S.beta,g:S.gamma};try{localStorage.setItem('cal',JSON.stringify(S.cal))}catch(e){}};
+$('reset').onclick=()=>{S.cal={b:0,g:0};S.gmax=0;try{localStorage.removeItem('cal')}catch(e){}};
+$('hold').onclick=e=>{S.hold=!S.hold;e.target.classList.toggle('on',S.hold);e.target.textContent=S.hold?'已鎖定':'鎖定讀數'};
+$('vib').onclick=e=>{S.vib=!S.vib;e.target.classList.toggle('on',S.vib)};
+}
+</script>
+</body>
+</html>
